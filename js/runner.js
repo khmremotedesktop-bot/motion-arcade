@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { Track } from './track.js';
 
 export const STAGES = [
@@ -59,11 +61,34 @@ const MODELS = {
   drone: 'assets/fps/models/enemy-flying.glb', wallLow: 'assets/fps/models/wall-low.glb', blaster: 'assets/fps/models/blaster.glb',
 };
 let ASSETS = null;
+// Kenney Space Kit (CC0, OBJ)
+const SPACE = ['astronaut', 'alien', 'spaceCraft1', 'spaceCraft2', 'spaceCraft3', 'spaceCraft4', 'spaceCraft5', 'spaceCraft6',
+  'satelliteDish', 'satelliteDishLarge', 'station', 'stationLarge', 'portal', 'meteorFull', 'rocksTall', 'rocksOre', 'crater'];
+// 가장 긴 변이 size가 되게, 바닥 가운데가 원점이 되게
+function spaceObj(name, size) {
+  const S = ASSETS.space[name], g = new THREE.Group();
+  if (!S) return g;
+  const o = S.obj.clone(), k = size / Math.max(S.size.x, S.size.y, S.size.z);
+  o.scale.setScalar(k); o.position.set(-S.center.x * k, -S.min.y * k, -S.center.z * k);
+  g.add(o);
+  return g;
+}
 export async function loadAssets(onP) {
   if (ASSETS) return ASSETS;
-  const out = { gltf: {}, tex: {} };
+  const out = { gltf: {}, tex: {}, space: {} };
   const keys = Object.keys(MODELS); let n = 0;
-  await Promise.all(keys.map(async k => { out.gltf[k] = await loader.loadAsync(MODELS[k]); onP?.(++n / (keys.length + 4)); }));
+  const total = keys.length + 4 + SPACE.length;
+  await Promise.all(keys.map(async k => { out.gltf[k] = await loader.loadAsync(MODELS[k]); onP?.(++n / total); }));
+  await Promise.all(SPACE.map(async k => {
+    try {
+      const m = await new MTLLoader().setPath('assets/space/').loadAsync(k + '.mtl'); m.preload();
+      for (const mat of Object.values(m.materials)) { if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace; }
+      const o = await new OBJLoader().setMaterials(m).setPath('assets/space/').loadAsync(k + '.obj');
+      const box = new THREE.Box3().setFromObject(o);
+      out.space[k] = { obj: o, size: box.getSize(new THREE.Vector3()), min: box.min.clone(), center: box.getCenter(new THREE.Vector3()) };
+    } catch (e) { console.warn('우주 모델 실패', k, e); }
+    onP?.(++n / total);
+  }));
   const tl = new THREE.TextureLoader();
   const tex = async (k, url) => { out.tex[k] = await tl.loadAsync(url); out.tex[k].colorSpace = THREE.SRGBColorSpace; onP?.(++n / (keys.length + 4)); };
   await Promise.all([tex('moon', 'assets/planets/moon_1024.jpg'), tex('earth', 'assets/planets/earth_atmos_2048.jpg'),
@@ -154,6 +179,7 @@ export class RunnerGame {
   build(stageIdx) {
     const A = ASSETS, S = STAGES[stageIdx];
     this.stageIdx = stageIdx; this.S = S;
+    this.goalSwirl = null; this.fans = null;
     const scene = new THREE.Scene();
     this.scene = scene;
     scene.fog = new THREE.Fog(S.fog, 50, 160);
@@ -220,14 +246,26 @@ export class RunnerGame {
     // 주변 장식
     this.decor = [];
     const decoSrc = [A.gltf.platSmall, A.gltf.platMed, A.gltf.round, A.gltf.cloud];
+    const props = [['satelliteDish', 2.6], ['satelliteDishLarge', 3.2], ['station', 3.4], ['stationLarge', 3.2], ['rocksTall', 2.6], ['rocksOre', 2.4], ['astronaut', 1.6], ['alien', 1.6], ['crater', 2.8]];
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x9aa0b8, flatShading: true, roughness: 1 });
     for (let i = 0; i < 26; i++) {
       const k = i % decoSrc.length;
       const o = this._stageClone(decoSrc[k].scene);
       if (k === 3) { o.traverse(m => { if (m.isMesh) m.material = rockMat; }); o.scale.setScalar(rand(1.5, 4)); }
-      else o.scale.setScalar(rand(0.8, 1.6));
-      o.userData.spin = rand(-0.4, 0.4);
+      else {
+        o.scale.setScalar(rand(0.9, 1.5));
+        if (Math.random() < 0.75) { const [nm, sz] = pick(props); const pr = spaceObj(nm, sz / o.scale.x); pr.position.y = 0.5; pr.rotation.y = rand(0, 6); o.add(pr); }
+      }
+      o.userData.spin = k === 3 ? rand(-0.4, 0.4) : rand(-0.12, 0.12);
       scene.add(o); this.decor.push(o);
+    }
+    this.ships = [];
+    for (let i = 0; i < 5; i++) {
+      const sh = new THREE.Group(), body = spaceObj('spaceCraft' + (1 + (i % 6)), rand(3, 5));
+      body.rotation.y = Math.PI; sh.add(body);
+      const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('#4fe3ff'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      fl.scale.setScalar(2.2); fl.position.set(0, 0.8, 2.2); sh.add(fl);
+      scene.add(sh); this.ships.push(sh);
     }
 
     // 주인공
@@ -453,8 +491,8 @@ export class RunnerGame {
     }
     // 운석: 가까이 가면 내가 있는 줄로 떨어진다
     const g = new THREE.Group();
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1), new THREE.MeshStandardMaterial({ map: A.tex.moon, color: 0xff9a6a, emissive: 0x7a1800, flatShading: true, roughness: 1 }));
-    rock.position.y = 0.8; g.add(rock);
+    const rock = new THREE.Group(), rm = spaceObj('meteorFull', 2.1); rm.position.y = -1.05; rock.add(rm);
+    rock.position.y = 1.05; g.add(rock);
     const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('#ff6a1a'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     fire.scale.setScalar(3.2); fire.position.y = 0.9; g.add(fire);
     const warn = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), new THREE.MeshBasicMaterial({ color: 0xff2244, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
@@ -522,9 +560,12 @@ export class RunnerGame {
 
   _goal(s) {
     const A = ASSETS, goal = new THREE.Group();
-    const gate = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.3, 12, 48, Math.PI), new THREE.MeshStandardMaterial({ color: 0xffcf33, emissive: 0xff9f1a, emissiveIntensity: 0.8 }));
-    goal.add(gate);
-    for (const x of [-3.3, 3.3]) { const f = A.gltf.flag.scene.clone(); f.scale.setScalar(2.4); f.position.set(x, 0, 0); goal.add(f); }
+    const portal = spaceObj('portal', 9); goal.add(portal);
+    const swirl = new THREE.Mesh(new THREE.CircleGeometry(3.1, 6), new THREE.MeshBasicMaterial({ color: 0xc77dff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+    swirl.position.y = 4.1; swirl.rotation.z = Math.PI / 6; goal.add(swirl); this.goalSwirl = swirl;
+    for (const x of [-4.6, 4.6]) { const f = A.gltf.flag.scene.clone(); f.scale.setScalar(2.4); f.position.set(x, 0, 0); goal.add(f); }
+    const fans = [['astronaut', -6.2], ['alien', 6.2]];
+    this.fans = fans.map(([nm, x]) => { const f = spaceObj(nm, 2.2); f.position.set(x, 0, 1); f.rotation.y = Math.PI; goal.add(f); return f; });
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('#ffcf33'), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }));
     glow.scale.setScalar(12); glow.position.y = 2; goal.add(glow);
     this._place(goal, s);
@@ -1238,6 +1279,22 @@ export class RunnerGame {
       d.rotation.y += d.userData.spin * dt;
       if (d.userData.s < P.s - 25) this._placeDecor(d, P.s + rand(120, 175));
     }
+    for (const sh of this.ships) {
+      const u = sh.userData;
+      if (!u.v || u.life <= 0) {
+        // 멀리 앞에서 나타나 옆/위로 스쳐 지나간다
+        const s0 = Math.min(T.end, P.s + rand(90, 150)), side = pick([-1, 1]);
+        T.pos(s0, side * rand(14, 30), rand(6, 18), sh.position);
+        const toward = T.pos(Math.max(0, P.s - 40), side * rand(8, 20), rand(4, 14), new THREE.Vector3());
+        u.v = toward.sub(sh.position).normalize().multiplyScalar(rand(18, 30));
+        u.life = 7;
+        sh.lookAt(sh.position.clone().add(u.v));
+      }
+      u.life -= dt;
+      sh.position.addScaledVector(u.v, dt);
+    }
+    if (this.goalSwirl) { this.goalSwirl.rotation.z += dt * 1.5; this.goalSwirl.material.opacity = 0.4 + 0.2 * Math.sin(t * 4); }
+    if (this.fans) this.fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * 5 + i)) * 0.6; });
     for (const tl of this.tiles) if (tl.blink) tl.obj.visible = Math.sin(t * 10) > -0.6;
     for (const o of this.objs) {
       if (o.dead) continue;
