@@ -1,0 +1,2 @@
+robot.glb: RobotExpressive by Tomás Laulhé (Quaternius), CC0 1.0 (via three.js examples, modified by Don McCurdy)
+knight/mage/barbarian/rogue.glb: KayKit Adventurers Character Pack 1.0 by Kay Lousberg, CC0 (weapons and unused animations removed)

@@ -1,0 +1,13 @@
+배경음악 출처 (모두 CC0 / 퍼블릭 도메인 — 자유롭게 사용 가능)
+
+run1.mp3, tutorial.mp3, clear.mp3
+  "High-Energy Adventure Theme" (Full theme / Intro 2 / Outro)
+  https://opengameart.org/content/high-energy-adventure-theme  (CC0)
+
+run2.mp3  "Twists"     - Alexander Ehlers
+run3.mp3  "Spacetime"  - Alexander Ehlers
+menu.mp3  "Flags"      - Alexander Ehlers
+  Alexander Ehlers - Free Music Pack
+  https://opengameart.org/content/free-music-pack  (CC0)
+
+음량을 맞추고 mp3(112kbps)로 다시 저장했습니다.

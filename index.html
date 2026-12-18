@@ -27,7 +27,7 @@
   </div>
   <button id="startBtn" class="big-btn pulse">터치해서 시작!</button>
   <p id="loadMsg" class="load-msg">카메라로 몸을 움직여서 하는 게임이에요</p>
-  <div class="credit">그래픽·효과음: Kenney (CC0) · 캐릭터: Kenney · 글꼴: Jua, Lilita One</div>
+  <div class="credit">그래픽·효과음: Kenney · 캐릭터: KayKit, Quaternius · 음악: Alexander Ehlers 외 (모두 CC0) · 글꼴: Jua, Lilita One</div>
 </section>
 
 <!-- 오락실 메인 -->
@@ -37,20 +37,29 @@
   <p class="hint-line">손을 게임 위에 올리고 기다리거나, 화면을 터치하세요</p>
 </section>
 
+<!-- 캐릭터 고르기 -->
+<section id="chars" class="screen">
+  <h1 class="menu-title">누구랑 달릴까?</h1>
+  <div class="char-row" id="charRow"></div>
+  <p class="hint-line" id="charHint">친구를 손으로 가리키거나 터치하세요</p>
+  <div class="row-btns"><button class="small-btn" data-hover id="charsBack">← 오락실로</button></div>
+</section>
+<canvas id="charGl"></canvas>
+
 <!-- 스테이지 선택 -->
 <section id="stages" class="screen">
   <h1 class="menu-title">🚀 우주 달리기</h1>
   <div class="stage-row" id="stageRow"></div>
-  <div class="row-btns"><button class="small-btn" data-hover id="stagesBack">← 오락실로</button><button class="small-btn gold" data-hover id="practiceBtn">🎓 연습하기</button></div>
+  <div class="row-btns"><button class="small-btn" data-hover id="stagesBack">← 캐릭터 고르기</button><button class="small-btn gold" data-hover id="practiceBtn">🎓 연습하기</button></div>
 </section>
 
 <!-- 위치 맞추기 -->
 <section id="calib" class="screen">
   <div class="calib-box">
-    <div class="calib-frame" id="calibFrame"><div class="calib-person"></div></div>
+    <div class="calib-frame" id="calibFrame"></div>
     <div class="calib-text">
-      <h2 id="calibTitle">몸 전체가 보이게 서 주세요</h2>
-      <p id="calibSub">태블릿에서 두세 걸음 뒤로 물러나요.<br>머리부터 발끝까지 화면에 나와야 해요.</p>
+      <h2 id="calibTitle">카메라 앞에 서 주세요</h2>
+      <p id="calibSub">태블릿에서 두세 걸음 떨어져요.<br>몸이 보이면 바로 시작해요.</p>
       <div class="calib-bar"><i id="calibFill"></i></div>
       <button class="small-btn" data-hover id="calibBack">← 그만하기</button>
     </div>

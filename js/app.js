@@ -1,7 +1,8 @@
 // 문하민의 모션 아케이드 — 화면 흐름, 손 터치 버튼, 입력 합치기
 import { PoseTracker, BONES } from './pose.js';
 import { Audio } from './audio.js';
-import { RunnerGame, STAGES, ITEMS, loadAssets } from './runner.js';
+import { RunnerGame, STAGES, ITEMS, CHARS, loadAssets, loadChar, makeHero } from './runner.js';
+import * as THREE from 'three';
 
 const $ = id => document.getElementById(id);
 const video = $('cam');
@@ -156,8 +157,80 @@ $('tiles').addEventListener('click', e => {
   const t = TILES.find(x => x.id === b.dataset.game);
   audio.play('select');
   if (!t.ready) { toast(`${t.name}은(는) 곧 만들 거예요!`); audio.say('곧 만들 거예요!'); return; }
-  openStages();
+  openChars();
 });
+
+// ---------- 캐릭터 고르기(3D 미리보기) ----------
+const CV = { renderer: null, scene: null, cam: null, heroes: {}, ready: false, picking: false };
+async function openChars() {
+  const cur = save.char || CHARS[0].id;
+  $('charRow').innerHTML = CHARS.map(c => `<button class="char ${c.id === cur ? 'sel' : ''}" data-hover data-char="${c.id}" style="--cc:${c.color}"><span class="nm">${c.name}</span></button>`).join('');
+  show('chars');
+  audio.music('menu');
+  audio.say('누구랑 달릴까?');
+  CV.picking = false;
+  if (!CV.renderer) {
+    const cv = $('charGl');
+    CV.renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    CV.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    CV.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    CV.scene = new THREE.Scene();
+    CV.scene.add(new THREE.HemisphereLight(0xdde8ff, 0x332244, 2.2));
+    const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 4, 5); CV.scene.add(d);
+    CV.cam = new THREE.PerspectiveCamera(30, 0.5, 0.1, 50);
+    CV.cam.position.set(0, 1.25, 5.2); CV.cam.lookAt(0, 0.85, 0);
+  }
+  if (!CV.ready) {
+    $('charHint').textContent = '친구들 부르는 중...';
+    let n = 0;
+    await Promise.all(CHARS.map(async c => {
+      try {
+        const g = await loadChar(c.id), h = makeHero(g);
+        h.acts.idle?.play(); CV.scene.add(h.model); h.model.visible = false; h.spin = 0;
+        CV.heroes[c.id] = h;
+      } catch (e) { console.warn('캐릭터 실패', c.id, e); }
+      $('charHint').textContent = `친구들 부르는 중... ${++n}/${CHARS.length}`;
+    }));
+    CV.ready = true;
+  }
+  $('charHint').textContent = '친구를 손으로 가리키거나 터치하세요';
+}
+function drawChars(dt) {
+  const cv = $('charGl');
+  cv.classList.toggle('on', screen === 'chars' && CV.ready);
+  if (screen !== 'chars' || !CV.ready) return;
+  const R = CV.renderer, W = innerWidth, H = innerHeight;
+  const sz = R.getSize(new THREE.Vector2());
+  if (sz.x !== W || sz.y !== H) R.setSize(W, H, false);
+  R.setScissorTest(true); R.clear();
+  for (const el of document.querySelectorAll('#charRow .char')) {
+    const h = CV.heroes[el.dataset.char]; if (!h) continue;
+    const r = el.getBoundingClientRect();
+    for (const k in CV.heroes) CV.heroes[k].model.visible = k === el.dataset.char;
+    const hot = el.classList.contains('hot') || el.classList.contains('sel');
+    h.spin += dt * (hot ? 1.2 : 0.35);
+    h.model.rotation.y = Math.sin(h.spin) * 0.6;
+    h.mixer.update(dt);
+    const top = H - r.bottom;
+    R.setViewport(r.left, top + r.height * 0.12, r.width, r.height * 0.9);
+    R.setScissor(r.left, top, r.width, r.height);
+    CV.cam.aspect = r.width / (r.height * 0.9); CV.cam.updateProjectionMatrix();
+    R.render(CV.scene, CV.cam);
+  }
+  R.setScissorTest(false);
+}
+$('charRow').addEventListener('click', e => {
+  const b = e.target.closest('.char'); if (!b || CV.picking) return;
+  const c = CHARS.find(x => x.id === b.dataset.char);
+  save.char = c.id; store();
+  document.querySelectorAll('#charRow .char').forEach(x => x.classList.toggle('sel', x === b));
+  audio.play('select'); audio.powerup(); audio.say(`${c.name}! 출발!`);
+  const h = CV.heroes[c.id];
+  if (h?.acts.cheer) { h.acts.idle?.fadeOut(0.2); h.acts.cheer.reset().fadeIn(0.2).play(); setTimeout(() => { h.acts.cheer.fadeOut(0.3); h.acts.idle?.reset().fadeIn(0.3).play(); }, 1400); }
+  CV.picking = true;
+  setTimeout(() => { CV.picking = false; if (screen === 'chars') openStages(); }, 1300);
+});
+$('charsBack').onclick = () => { audio.play('select'); show('menu'); };
 
 const PLANET_BG = [
   'url(assets/planets/earth_atmos_2048.jpg) center/cover',
@@ -184,25 +257,26 @@ $('stageRow').addEventListener('click', e => {
   audio.play('select');
   startStage(i);
 });
-$('stagesBack').onclick = () => { audio.play('select'); show('menu'); };
+$('stagesBack').onclick = () => { audio.play('select'); openChars(); };
 $('practiceBtn').onclick = () => { audio.play('select'); startStage(0, true); };
 
 let pendingStage = 0;
 async function startStage(i, tutorial = !save.tut) {
   pendingStage = i;
   toast('우주로 가는 중...', 1500);
-  await ensureAssets();
+  await Promise.all([ensureAssets(), loadChar(save.char || CHARS[0].id)]);
   if (!game) {
     game = new RunnerGame({ canvas: $('gl'), audio, hud, targets, getInput });
     game.onEnd = onGameEnd;
   }
+  game.charId = save.char || CHARS[0].id;
   game.start(i, tutorial);
   game.state = 'calib';
   if (!tracker.ready) { beginPlay(); toast('카메라 없이 키보드로 해요: W 달리기, ← → 이동, ↑ 점프, ↓ 숙이기', 5000); return; }
   motion.recalibrate();
   show('calib');
   $('calibFrame').classList.remove('good');
-  audio.say('몸 전체가 보이게 뒤로 물러나 주세요');
+  audio.say('카메라 앞에 서 주세요');
 }
 function beginPlay() {
   show('hud');
@@ -225,7 +299,7 @@ function onGameEnd(r) {
   $('resBtns').innerHTML = `${next ? '<button class="small-btn gold" data-hover id="resNext">다음 스테이지 ➡</button>' : ''}
     <button class="small-btn" data-hover id="resRetry">다시 하기</button><button class="small-btn" data-hover id="resMenu">스테이지 선택</button>`;
   show('result');
-  audio.music('menu');
+  audio.music(r.cleared ? 'clear' : 'menu');
   [...$('resStars').children].forEach((s, i) => { if (i < r.stars) setTimeout(() => { s.classList.add('on'); audio.tone([784 + i * 200], { dur: 0.25 }); }, 400 + i * 450); });
   if (next) $('resNext').onclick = () => { audio.play('select'); startStage(r.stage + 1); };
   $('resRetry').onclick = () => { audio.play('select'); startStage(r.stage); };
@@ -280,6 +354,7 @@ function frame(now) {
   if (game && ['hud', 'result', 'pause', 'calib'].includes(screen)) game.update(dt);
   else drawStars(dt);
   if (screen === 'calib') updateCalib();
+  drawChars(dt);
   hoverDom(dt, L);
 
   // 그리기: 표적, 손발 커서, 번쩍임
@@ -287,6 +362,7 @@ function frame(now) {
   if (screen === 'hud') { drawSignal(dt, W, H); targets.draw(octx, W, H); }
   drawCursors(L, W, H);
   if (flashA > 0) { octx.fillStyle = flashC; octx.globalAlpha = flashA; octx.fillRect(0, 0, W, H); octx.globalAlpha = 1; flashA = Math.max(0, flashA - dt * 1.5); }
+  updateFollow(dt);
   if (screen === 'hud' || screen === 'result' || screen === 'pause') drawPip();
   if (DEBUG) { octx.fillStyle = '#fff'; octx.font = '14px monospace'; octx.fillText(`fps ${tracker.fps} ${JSON.stringify(motion.dbg)} lane ${motion.lane} int ${motion.intensity.toFixed(2)} duck ${motion.ducking} jumps ${motion.jumpCount}`, 10, H - 10); }
 }
@@ -330,19 +406,51 @@ function hoverDom(dt, L) {
   }
 }
 
-function drawSkeleton(ctx, w, h) {
+// 미니 화면은 사람을 따라 확대/이동한다(디지털 카메라 따라가기)
+const follow = { cx: 0.5, cy: 0.5, z: 1 };
+function updateFollow(dt) {
+  const mp = motion.mp;
+  let cx = 0.5, cy = 0.5, z = 1;
+  if (mp && motion.present) {
+    const pts = [0, 11, 12, 23, 24, 25, 26, 27, 28].map(i => mp[i]).filter(p => p.v > 0.4);
+    if (pts.length > 3) {
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const hgt = Math.max(0.2, (y1 - y0) * 1.35);
+      z = Math.min(2.2, Math.max(1, 1 / hgt));
+      cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+    }
+  }
+  const k = 1 - Math.exp(-dt / 0.5);
+  follow.cx += (cx - follow.cx) * k; follow.cy += (cy - follow.cy) * k; follow.z += (z - follow.z) * k;
+}
+// 화면(0~1) 좌표 → 따라가기 확대된 미니 화면 좌표
+function fx(x) { const hw = 0.5 / follow.z, c = Math.min(1 - hw, Math.max(hw, follow.cx)); return (x - (c - hw)) * follow.z; }
+function fy(y) { const hh = 0.5 / follow.z, c = Math.min(1 - hh, Math.max(hh, follow.cy)); return (y - (c - hh)) * follow.z; }
+
+function drawSkeleton(ctx, w, h, zoom) {
   const mp = motion.mp; if (!mp || !motion.present) return;
+  const X = zoom ? x => fx(x) * w : x => x * w, Y = zoom ? y => fy(y) * h : y => y * h;
   ctx.lineWidth = Math.max(2, w / 100); ctx.strokeStyle = '#7dff7a'; ctx.lineCap = 'round';
   for (const [a, b] of BONES) {
     if (mp[a].v < 0.4 || mp[b].v < 0.4) continue;
-    ctx.beginPath(); ctx.moveTo(mp[a].x * w, mp[a].y * h); ctx.lineTo(mp[b].x * w, mp[b].y * h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(X(mp[a].x), Y(mp[a].y)); ctx.lineTo(X(mp[b].x), Y(mp[b].y)); ctx.stroke();
   }
   ctx.fillStyle = '#ffcf33';
-  ctx.beginPath(); ctx.arc(mp[0].x * w, mp[0].y * h, w / 40, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(X(mp[0].x), Y(mp[0].y), w / 40, 0, Math.PI * 2); ctx.fill();
 }
-function drawVideo(ctx, w, h) {
+function drawVideo(ctx, w, h, zoom) {
   ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1);
-  if (video.readyState >= 2) ctx.drawImage(video, 0, 0, w, h); else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
+  if (video.readyState >= 2) {
+    if (zoom) {
+      const vw = video.videoWidth, vh = video.videoHeight, sw = vw / follow.z, shh = vh / follow.z;
+      // 거울 화면 기준 위치를 원래 영상 위치로 바꾼다
+      const cxm = Math.min(1 - 0.5 / follow.z, Math.max(0.5 / follow.z, follow.cx));
+      const cym = Math.min(1 - 0.5 / follow.z, Math.max(0.5 / follow.z, follow.cy));
+      const sx = (1 - cxm) * vw - sw / 2, sy = cym * vh - shh / 2;
+      ctx.drawImage(video, sx, sy, sw, shh, 0, 0, w, h);
+    } else ctx.drawImage(video, 0, 0, w, h);
+  } else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h); }
   ctx.restore();
 }
 function drawPip() {
@@ -351,12 +459,12 @@ function drawPip() {
   if (!r.width) return;
   const w = Math.round(r.width), h = Math.round(r.height);
   if (pip.width !== w) { pip.width = w; pip.height = h; }
-  drawVideo(pctx, w, h);
+  drawVideo(pctx, w, h, true);
   pctx.fillStyle = '#0006'; pctx.fillRect(0, 0, w, h);
   const B = motion.base;
   if (B && video.videoWidth) {
     const asp = video.videoWidth / video.videoHeight;
-    const x0 = (B.cx - 0.4 * B.T) / asp * w, x1 = (B.cx + 0.4 * B.T) / asp * w;
+    const x0 = fx((B.cx - 0.4 * B.T) / asp) * w, x1 = fx((B.cx + 0.4 * B.T) / asp) * w;
     const lane = getInput().lane;
     pctx.fillStyle = '#4fe3ff33';
     if (lane === -1) pctx.fillRect(0, 0, x0, h); else if (lane === 1) pctx.fillRect(x1, 0, w - x1, h); else pctx.fillRect(x0, 0, x1 - x0, h);
@@ -364,7 +472,7 @@ function drawPip() {
     for (const x of [x0, x1]) { pctx.beginPath(); pctx.moveTo(x, 0); pctx.lineTo(x, h); pctx.stroke(); }
     pctx.setLineDash([]);
   }
-  drawSkeleton(pctx, w, h);
+  drawSkeleton(pctx, w, h, true);
 }
 
 function updateCalib() {
@@ -376,16 +484,11 @@ function updateCalib() {
   drawVideo(c, w, h); drawSkeleton(c, w, h);
   const prog = motion.base ? 1 : motion.calib.progress;
   $('calibFill').style.width = prog * 100 + '%';
-  const mp = motion.mp;
-  let title = '카메라 앞에 서 주세요', sub = '태블릿에서 두세 걸음 뒤로 물러나요.<br>머리부터 발끝까지 화면에 나와야 해요.';
-  if (motion.present && !motion.fullBody && mp) {
-    const feet = mp[27].v > 0.5 && mp[27].y < 0.985 && mp[28].v > 0.5 && mp[28].y < 0.985;
-    const head = mp[0].v > 0.5 && mp[0].y > 0.015;
-    if (!feet) { title = '발이 안 보여요!'; sub = '한 걸음 더 뒤로 물러나 주세요.'; }
-    else if (!head) { title = '머리가 잘렸어요!'; sub = '조금 뒤로 가거나 태블릿을 낮춰 주세요.'; }
-    else { title = '조금만 더!'; sub = '가운데에 똑바로 서 주세요.'; }
-  } else if (motion.fullBody) { title = '좋아요! 가만히 서 있어요'; sub = '곧 시작해요!'; }
-  f.classList.toggle('good', motion.fullBody);
+  let title = '카메라 앞에 서 주세요', sub = '태블릿에서 두세 걸음 떨어져요.<br>몸이 보이면 바로 시작해요.';
+  if (motion.present && motion.upperBody) {
+    title = '좋아요! 잠깐만 가만히~'; sub = motion.fullBody ? '곧 시작해요!' : '발까지 보이면 더 잘 돼요.<br>한 걸음 뒤로 가도 좋아요.';
+  } else if (motion.mp) { title = '조금 더 뒤로!'; sub = '어깨랑 배가 화면에 나와야 해요.'; }
+  f.classList.toggle('good', !!motion.upperBody);
   if ($('calibTitle').textContent !== title) $('calibTitle').textContent = title;
   if ($('calibSub').innerHTML !== sub) $('calibSub').innerHTML = sub;
   if (motion.base) { audio.powerup(); beginPlay(); }

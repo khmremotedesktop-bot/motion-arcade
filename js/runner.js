@@ -7,13 +7,15 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/addons/loaders/MTLLoader.js';
 import { Track } from './track.js';
 
+const BASE_SPEED = 0.5; // 최고 속도의 50%는 기본으로 간다
+
 export const STAGES = [
   { name: '달 기지', len: 480, maxSpeed: 8.5, types: { jump: 3, duck: 3, lane: 3 }, sky: [0x050a24, 0x1b2a6e], fog: 0x0c1440,
-    hue: 205, planet: 'earth', transpose: 0, glow: '#4fa8ff', pillar: 0x2a3a7a },
+    hue: 205, planet: 'earth', song: 'run1', glow: '#4fa8ff', pillar: 0x2a3a7a },
   { name: '화성', len: 560, maxSpeed: 9.5, types: { jump: 3, duck: 3, lane: 3, meteor: 2 }, sky: [0x12030c, 0x5e1a24], fog: 0x2a0b18,
-    hue: 14, planet: 'mars', transpose: 2, glow: '#ff5a2a', pillar: 0x6a2418 },
+    hue: 14, planet: 'mars', song: 'run2', glow: '#ff5a2a', pillar: 0x6a2418 },
   { name: '우주정거장', len: 640, maxSpeed: 10.5, types: { jump: 3, duck: 3, lane: 3, meteor: 3 }, sky: [0x0b0221, 0x46187a], fog: 0x1a0a3a,
-    hue: 290, planet: 'ringed', transpose: 5, glow: '#b04fff', pillar: 0x4a1a7a },
+    hue: 290, planet: 'ringed', song: 'run3', glow: '#b04fff', pillar: 0x4a1a7a },
 ];
 
 export const ITEMS = {
@@ -25,7 +27,7 @@ export const ITEMS = {
 };
 
 export const TUT = [
-  { id: 'run', icon: '🏃', word: '제자리 달리기', say: '제자리에서 달려 봐! 무릎을 높이 들어!', need: 3, signal: 'run' },
+  { id: 'run', icon: '🏃', word: '제자리 달리기', say: '가만히 있어도 앞으로 가. 제자리에서 달리면 슝 빨라져! 무릎을 높이 들고 달려 봐!', need: 3, signal: 'run' },
   { id: 'jump', icon: '⬆️', word: '점프', say: '화면 위가 노랗게 빛나면 점프! 두 번 뛰어 봐!', need: 2, signal: 'jump' },
   { id: 'duck', icon: '⬇️', word: '숙이기', say: '화면 아래가 분홍색으로 빛나면 쭈그려 앉아! 두 번 해 봐!', need: 2, signal: 'duck' },
   { id: 'left', icon: '⬅️', word: '왼쪽', say: '초록 불빛 쪽으로 한 걸음! 왼쪽으로 가 봐!', need: 1, signal: 'left' },
@@ -33,7 +35,7 @@ export const TUT = [
   { id: 'center', icon: '⏺️', word: '가운데', say: '가운데로 돌아와!', need: 1, signal: 'stay' },
   { id: 'grab', icon: '✋', word: '아이템 잡기', say: '노란 공에 아이템이 들어 있어. 손으로 터치해서 잡아!', need: 1 },
   { id: 'use', icon: '🦶', word: '아이템 사용', say: '파란 버튼을 손이나 발로 터치하면 아이템을 써! 버튼은 자리를 바꾸니까 잘 봐!', need: 1 },
-  { id: 'choose', icon: '🔀', word: '길 고르기', say: '갈림길에서는 시간이 느려져. 가고 싶은 길의 화살표를 손으로 터치해!', need: 1 },
+  { id: 'choose', icon: '🔀', word: '길 고르기', say: '곧 길이 세 갈래로 나뉘어. 시간이 느려지면 가고 싶은 길과 같은 색 버튼을 손으로 터치해!', need: 1 },
 ];
 
 const LW = 1.8;              // 줄 간격
@@ -41,7 +43,8 @@ const GRAV = 19, JUMP_V = 7.8;
 const BUBBLE_POS = { up: [0.5, 0.1], left: [0.12, 0.4], right: [0.88, 0.4] };
 const BTN_POS = { L: [0.12, 0.42], R: [0.88, 0.42], TL: [0.2, 0.13], TR: [0.8, 0.13], FL: [0.3, 0.86], FR: [0.7, 0.86] };
 const CHOICE_POS = { '-1': [0.14, 0.4], 0: [0.5, 0.16], 1: [0.86, 0.4] };
-const CHOICE_ICON = { '-1': '🪜', 0: '🚀', 1: '🪙' };   // 왼쪽: 계단 많음, 앞: 점프대 많음, 오른쪽: 곡선+코인 많음
+const CHOICE_ICON = { '-1': '🪜', 0: '🚀', 1: '🪙' };
+const CHOICE_COL = { '-1': ['#e8fcff', '#4fe3ff', '#1e8fd6'], 0: ['#fffbe0', '#ffd84a', '#ff9f1a'], 1: ['#ffe8f4', '#ff7ab8', '#d01e6e'] }; // 길마다 색: 왼쪽 파랑, 앞 노랑, 오른쪽 분홍   // 왼쪽: 계단 많음, 앞: 점프대 많음, 오른쪽: 곡선+코인 많음
 const STAR_SLOTS = [[0.2, 0.24], [0.36, 0.12], [0.5, 0.26], [0.64, 0.12], [0.8, 0.24], [0.14, 0.5], [0.86, 0.5]];
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -57,10 +60,52 @@ const MODELS = {
   platMed: 'assets/platformer/models/platform-medium.glb', round: 'assets/platformer/models/platform-grass-large-round.glb',
   coin: 'assets/platformer/models/coin.glb', block: 'assets/platformer/models/block-coin.glb', brick: 'assets/platformer/models/brick.glb',
   brickPart: 'assets/platformer/models/brick-particle.glb', flag: 'assets/platformer/models/flag.glb', cloud: 'assets/platformer/models/cloud.glb',
-  hero: 'assets/platformer/models/character.glb', grass: 'assets/platformer/models/grass-small.glb',
+  grass: 'assets/platformer/models/grass-small.glb',
   drone: 'assets/fps/models/enemy-flying.glb', wallLow: 'assets/fps/models/wall-low.glb', blaster: 'assets/fps/models/blaster.glb',
 };
 let ASSETS = null;
+
+// 고를 수 있는 주인공들 (모두 CC0: KayKit 모험가 팩, Quaternius 로봇)
+export const CHARS = [
+  { id: 'knight', name: '꼬마 기사', file: 'assets/chars/knight.glb', color: '#9fb4ff',
+    anim: { idle: 'Idle', run: 'Running_A', jump: 'Jump_Idle', cheer: 'Cheer', hit: 'Hit_A', over: 'Death_A' }, runRate: 0.11 },
+  { id: 'robot', name: '우주 로봇', file: 'assets/chars/robot.glb', color: '#ffcf33',
+    anim: { idle: 'Idle', run: 'Running', jump: 'Jump', cheer: 'Dance', hit: 'No', over: 'Death' }, runRate: 0.12 },
+  { id: 'mage', name: '마법사', file: 'assets/chars/mage.glb', color: '#b98cff',
+    anim: { idle: 'Idle', run: 'Running_A', jump: 'Jump_Idle', cheer: 'Cheer', hit: 'Hit_A', over: 'Death_A' }, runRate: 0.11 },
+  { id: 'barbarian', name: '곰돌이 전사', file: 'assets/chars/barbarian.glb', color: '#ffa86b',
+    anim: { idle: 'Idle', run: 'Running_A', jump: 'Jump_Idle', cheer: 'Cheer', hit: 'Hit_A', over: 'Death_A' }, runRate: 0.11 },
+  { id: 'rogue', name: '숲속 궁수', file: 'assets/chars/rogue.glb', color: '#7dff7a',
+    anim: { idle: 'Idle', run: 'Running_A', jump: 'Jump_Idle', cheer: 'Cheer', hit: 'Hit_A', over: 'Death_A' }, runRate: 0.11 },
+];
+const CHAR_CACHE = {}, CHAR_CACHE_SYNC = {};
+const HERO_H = 1.75; // 주인공 키(미터)
+// 캐릭터 모델 불러오기(한 번만). 키를 HERO_H로 맞추는 배율도 계산
+export function loadChar(id) {
+  const c = CHARS.find(x => x.id === id) || CHARS[0];
+  return CHAR_CACHE[c.id] ||= loader.loadAsync(c.file).then(g => {
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    const box = new THREE.Box3().setFromObject(g.scene);
+    g.fit = HERO_H / Math.max(0.1, box.max.y - box.min.y);
+    g.def = c;
+    CHAR_CACHE_SYNC[c.id] = g;
+    return g;
+  });
+}
+// 주인공 하나 만들기(게임과 캐릭터 고르기 화면에서 같이 씀)
+export function makeHero(g) {
+  const model = SkeletonUtils.clone(g.scene);
+  model.scale.setScalar(g.fit);
+  const mixer = new THREE.AnimationMixer(model);
+  const acts = {};
+  for (const [k, n] of Object.entries(g.def.anim)) {
+    const clip = g.animations.find(a => a.name === n); if (!clip) continue;
+    const a = mixer.clipAction(clip);
+    if (k === 'over' || k === 'hit') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    acts[k] = a;
+  }
+  return { model, mixer, acts };
+}
 // Kenney Space Kit (CC0, OBJ)
 const SPACE = ['astronaut', 'alien', 'spaceCraft1', 'spaceCraft2', 'spaceCraft3', 'spaceCraft4', 'spaceCraft5', 'spaceCraft6',
   'satelliteDish', 'satelliteDishLarge', 'station', 'stationLarge', 'portal', 'meteorFull', 'rocksTall', 'rocksOre', 'crater'];
@@ -270,12 +315,12 @@ export class RunnerGame {
 
     // 주인공
     this.hero = new THREE.Group();
-    const model = SkeletonUtils.clone(A.gltf.hero.scene);
-    model.scale.setScalar(1.75); model.rotation.y = Math.PI;
+    const H = makeHero(CHAR_CACHE_SYNC[this.charId] || CHAR_CACHE_SYNC.knight);
+    const model = H.model;
+    model.rotation.y = Math.PI;
+    this.heroFit = model.scale.x; this.heroDef = (CHAR_CACHE_SYNC[this.charId] || CHAR_CACHE_SYNC.knight).def;
     this.heroModel = model; this.hero.add(model);
-    this.mixer = new THREE.AnimationMixer(model);
-    this.acts = {};
-    for (const c of A.gltf.hero.animations) this.acts[c.name] = this.mixer.clipAction(c);
+    this.mixer = H.mixer; this.acts = H.acts;
     this.curAct = null; this._anim('idle');
     const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ map: A.tex.shadow, transparent: true, depthWrite: false, opacity: 0.7 }));
     sh.rotation.x = -Math.PI / 2; this.shadow = sh; scene.add(sh);
@@ -330,6 +375,24 @@ export class RunnerGame {
     }
   }
 
+  _signTex(dir) {
+    this._signCache ||= {};
+    if (this._signCache[dir]) return this._signCache[dir];
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.translate(128, 128);
+    this._circle(ctx, 110, ...CHOICE_COL[dir], CHOICE_COL[dir][1]);
+    ctx.save(); ctx.rotate(dir * Math.PI / 2);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0008'; ctx.lineWidth = 7;
+    const r = 110;
+    ctx.beginPath(); ctx.moveTo(0, -r * 0.62); ctx.lineTo(r * 0.45, -r * 0.1); ctx.lineTo(r * 0.18, -r * 0.1); ctx.lineTo(r * 0.18, r * 0.45);
+    ctx.lineTo(-r * 0.18, r * 0.45); ctx.lineTo(-r * 0.18, -r * 0.1); ctx.lineTo(-r * 0.45, -r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    ctx.font = '64px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(CHOICE_ICON[dir], 62, 60);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return (this._signCache[dir] = t);
+  }
+
   _junctionStubs() {
     const T = this.track, A = ASSETS, last = T.last, jx = this.jx;
     jx.stubs = [-1, 0, 1].map(dir => {
@@ -343,11 +406,17 @@ export class RunnerGame {
         tmp.pos(c, 0, -0.55, t.position); t.rotation.set(0, -p.yaw, 0, 'YXZ');
         g.add(t);
       }
-      // 길마다 화살표 불빛
-      const ch = new THREE.Mesh(this.chevGeo, this.glowMats.yellow);
-      tmp.pos(8, 0, 0.08, ch.position); ch.rotation.set(-Math.PI / 2, 0, -tmp.at(8).yaw, 'YXZ');
-      ch.rotation.set(-Math.PI / 2, -tmp.at(8).yaw, 0, 'YXZ'); ch.scale.setScalar(1.6);
-      g.add(ch);
+      // 길마다 색깔 화살표 불빛 + 큰 표지판(버튼과 같은 색, 같은 그림)
+      const col = new THREE.Color(CHOICE_COL[dir][1]);
+      const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, side: THREE.DoubleSide });
+      for (const cs of [5, 10, 15]) {
+        const ch = new THREE.Mesh(this.chevGeo, mat);
+        tmp.pos(cs, 0, 0.08, ch.position); ch.rotation.set(-Math.PI / 2, -tmp.at(cs).yaw, 0, 'YXZ'); ch.scale.setScalar(1.5);
+        g.add(ch);
+      }
+      const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._signTex(dir), transparent: true, depthWrite: false }));
+      tmp.pos(17, 0, 4.2, sign.position); sign.scale.setScalar(4.2);
+      g.add(sign);
       this.scene.add(g);
       return { dir, group: g, fall: 0 };
     });
@@ -600,8 +669,8 @@ export class RunnerGame {
     this.inv = []; this.effects = {}; this.bubbles = []; this.btnSpot = 'R'; this.btnTimer = 0; this.trickStars = []; this.frameN = 0;
     this.shake = 0; this.time = 0; this.ts = 1; this.fovKick = 0; this.lastJumpCount = this.getInput().jumpCount;
     this.state = 'countdown'; this.count = 3.99; this.lastCount = 4; this.endTimer = 0; this.paused = false; this.absent = 0; this.ended = false;
-    this.tutorialRun = stageIdx === 0 && !tutorial;
-    this.audio.music('run', this.S.transpose);
+    this.tutorialRun = false;
+    this.audio.music(this.tutorial ? 'tutorial' : this.S.song);
     this.hud.reset(this);
     this._useBtn();
     if (tutorial) this._skipBtn();
@@ -645,7 +714,7 @@ export class RunnerGame {
     this.time += dt;
     if (!inp.present && !inp.sim) {
       this.absent += dt;
-      if (this.absent > 1.2) { if (!this.paused) { this.paused = true; this.hud.center('잠깐!', '화면 안으로 다시 들어와 주세요'); this.audio.say('화면 안으로 들어와 주세요'); } return; }
+      if (this.absent > 2.5) { if (!this.paused) { this.paused = true; this.hud.center('잠깐!', '화면 안으로 다시 들어와 주세요'); this.audio.say('화면 안으로 들어와 주세요'); } return; }
     } else if (this.paused) { this.paused = false; this.absent = 0; this.hud.center(''); }
     else this.absent = 0;
 
@@ -654,7 +723,9 @@ export class RunnerGame {
 
     // 속도: 달리는 만큼
     const rocket = this.effects.rocket > 0, boost = this.effects.boost > 0;
-    let target = rocket ? 17 : inp.intensity * S.maxSpeed;
+    // 기본으로 천천히 가고(BASE_SPEED), 제자리에서 달리면 최고 속도까지 빨라진다
+    const base = S.maxSpeed * BASE_SPEED;
+    let target = rocket ? 17 : base + inp.intensity * (S.maxSpeed - base);
     if (boost) target = Math.max(target, 13);
     P.speed = damp(P.speed, target, target > P.speed ? 0.25 : 0.45, dg);
     if (P.speed < 0.05) P.speed = 0;
@@ -854,7 +925,7 @@ export class RunnerGame {
     const P = this.p;
     if (this.effects.shield > 0 || this.effects.rocket > 0) { this._smash(o, true); return; }
     if (P.inv > 0) return;
-    this.hearts--; this.lost++;
+    this.hearts--; this.lost++; this.hitT = 0.45;
     P.inv = 2.0; this.shake = 0.5;
     this.audio.play('impact'); this.audio.play('hurt', { vol: 0.6 });
     this.hud.hurt(this.hearts);
@@ -979,7 +1050,12 @@ export class RunnerGame {
           onHit: () => this._choose(dir),
         }));
       }
-      if (jx.shown && this.time - (jx.shownAt ??= this.time) > 8) this._choose(0); // 8초 동안 안 고르면 앞으로
+      if (jx.shown) {
+        const waited = this.time - (jx.shownAt ??= this.time);
+        if (this.tutorial) { // 연습에서는 기다려 주고 다시 알려준다
+          if (waited - (jx.lastSay ?? 0) > 6) { jx.lastSay = waited; this.audio.say('파랑, 노랑, 분홍 버튼 중에 하나를 손으로 터치해!'); }
+        } else if (waited > 8) this._choose(0); // 8초 동안 안 고르면 앞으로
+      }
     }
     for (const st of jx.stubs) {
       if (!st.fall) continue;
@@ -1151,7 +1227,7 @@ export class RunnerGame {
     T.sigT -= dt;
     if (st.signal && T.sigT <= 0) { this.hud.signal(st.signal); T.sigT = 1.7; }
     let add = 0;
-    if (st.id === 'run') { if (this.p.speed > 2) add = dt; }
+    if (st.id === 'run') { if (inp.intensity > 0.25) add = dt; }
     else if (st.id === 'jump') { if (inp.jumpCount !== T.lastJump) { T.lastJump = inp.jumpCount; add = 1; } }
     else if (st.id === 'duck') { if (inp.ducking && !T.wasDuck) add = 1; T.wasDuck = inp.ducking; }
     else if (st.id === 'left') { if (inp.lane === -1) add = 1; }
@@ -1161,7 +1237,8 @@ export class RunnerGame {
     else if (st.id === 'use') { if (this.effects.shield > 0) add = 1; }
     else if (st.id === 'choose') { if (this.tutChose) add = 1; }
     T.prog = Math.min(st.need, T.prog + add);
-    this.hud.tut(st, T.prog / st.need, T.i, TUT.length);
+    if (st.id === 'choose' && this.jx?.shown && this.jx.chosen == null) this.hud.tut(null); // 버튼을 가리지 않게 잠깐 숨김
+    else this.hud.tut(st, T.prog / st.need, T.i, TUT.length);
     if (T.prog >= st.need) {
       this.audio.powerup();
       this._burst(this.p.lat, 1.5, -0.5, 0x7dff7a, 24, 5);
@@ -1191,7 +1268,7 @@ export class RunnerGame {
   // ----- 끝 -----
   _clear() {
     this.state = 'clear'; this.endTimer = 0;
-    this.audio.stopMusic(); this.audio.fanfare(); this.audio.say('골인! 스테이지 클리어!');
+    this.audio.music('clear'); this.audio.fanfare(); this.audio.say('골인! 스테이지 클리어!');
     this.hud.center('골인!', '스테이지 클리어');
     this.targets.clear('game'); this.bubbles = []; this.trickStars = [];
     for (let i = 0; i < 80; i++) this._burst(this.p.lat + rand(-4, 4), rand(1, 6), -rand(1, 5), new THREE.Color().setHSL(Math.random(), 0.9, 0.6).getHex(), 1, 6);
@@ -1230,14 +1307,17 @@ export class RunnerGame {
     T.pos(P.s, P.lat, 0, this.hero.position); this.hero.position.y = P.y;
     this.hero.rotation.y = -pp.yaw;
     P.spin = damp(P.spin, P.spinT, 0.12, dt);
-    const sq = 1 - P.duck * 0.45;
-    this.heroModel.scale.set(1.75 * (1 + P.duck * 0.15), 1.75 * sq, 1.75);
+    const sq = 1 - P.duck * 0.45, k = this.heroFit;
+    this.heroModel.scale.set(k * (1 + P.duck * 0.15), k * sq, k);
     this.heroModel.rotation.x = -P.duck * 0.35 - P.spin;
     this.heroModel.rotation.z = damp(this.heroModel.rotation.z, (P.lane * LW - P.lat) * 0.25, 0.1, dt);
     this.hero.visible = !(P.inv > 0 && Math.floor(t * 12) % 2 === 0);
-    if (this.state === 'over') { this._anim('static'); this.heroModel.rotation.x = 1.2; }
-    else if (!P.grounded || P.fly || (this.state === 'clear' && P.y > 0.2)) this._anim('jump', 0.08);
-    else if (P.speed > 0.6) { this._anim('walk'); this.curAct.timeScale = 0.8 + P.speed / 3.2; }
+    this.hitT = Math.max(0, (this.hitT || 0) - dt);
+    if (this.state === 'over') this._anim('over');
+    else if (this.state === 'clear' && P.speed < 2) { this._anim('cheer'); this.heroModel.rotation.y = damp(this.heroModel.rotation.y, 0, 0.3, dt); }
+    else if (!P.grounded || P.fly) this._anim('jump', 0.08);
+    else if (this.hitT > 0) this._anim('hit', 0.05);
+    else if (P.speed > 0.6) { this._anim('run'); this.curAct.timeScale = 0.55 + P.speed * this.heroDef.runRate; }
     else this._anim('idle');
     this.mixer.update(dt);
     const gnd = T.ground(P.s, Math.round(P.lat / LW));
@@ -1251,18 +1331,19 @@ export class RunnerGame {
     if (this.flame.visible) { this.flame.scale.set(1.2 + Math.random() * 0.4, 2.2 + Math.random(), 1); if (Math.random() < 0.7) this._burst(P.lat, 0.2, 0.6, 0xff9f1a, 1, 1.5, false, P.y); }
     this.magnetRing.visible = this.effects?.magnet > 0;
     if (this.magnetRing.visible) this.magnetRing.scale.setScalar(1 + 0.15 * Math.sin(t * 10));
-    if (P.speed > 3 && P.grounded && Math.random() < P.speed * 0.02) this._burst(P.lat + rand(-0.3, 0.3), 0.1, 0.4, 0xffffff, 1, 0.8, false, P.y);
+    if (P.speed > 3 && P.grounded && Math.random() < P.speed * 0.006) this._burst(P.lat + rand(-0.3, 0.3), 0.1, -0.6, 0xffffff, 1, 0.8, false, P.y);
 
     // 카메라: 길을 따라 뒤에서
     const cam = this.camera;
     const jxLook = this.jx?.shown && this.jx.chosen == null;
-    const back = T.pos(Math.max(0, P.s - 6.6), P.lat * 0.55, 0, new THREE.Vector3());
-    back.y = P.y + 3.9 + (jxLook ? 2.5 : 0) + (P.fly ? 1 : 0);
+    // 주인공 바로 뒤 어깨 너머(주인공이 화면 아래쪽에 살짝 크게 보이게)
+    const back = T.pos(Math.max(0, P.s - 3.6), P.lat * 0.8 + 1.0, 0, new THREE.Vector3()); // 오른쪽 어깨 너머: 다리가 달리는 게 보이게
+    back.y = P.y + 2.1 + (jxLook ? 2.2 : 0) + (P.fly ? 0.8 : 0);
     cam.position.lerp(back, 1 - Math.exp(-dt / 0.12));
     this.shake = Math.max(0, this.shake - dt);
     if (this.shake > 0) cam.position.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), 0).multiplyScalar(this.shake * 0.5));
-    const look = T.pos(Math.min(T.end, P.s + 10), P.lat * 0.35, 0, new THREE.Vector3());
-    look.y = (P.y + T.at(Math.min(T.end, P.s + 10)).y) / 2 + 0.9;
+    const look = T.pos(Math.min(T.end, P.s + 14), P.lat * 0.6 + 0.3, 0, new THREE.Vector3());
+    look.y = (P.y + T.at(Math.min(T.end, P.s + 14)).y) / 2 + 1.9;
     if (!this._look) this._look = look.clone();
     this._look.lerp(look, 1 - Math.exp(-dt / 0.1));
     cam.lookAt(this._look);
@@ -1394,10 +1475,10 @@ export class RunnerGame {
     const r = tg.r * Math.min(W, H);
     const age = (performance.now() - tg.born) / 1000, pop = Math.min(1, age * 4) * (1 + 0.05 * Math.sin(age * 8));
     ctx.save(); ctx.translate(tg.x * W, tg.y * H); ctx.scale(pop, pop);
-    this._circle(ctx, r, '#f0ffe8', '#7dff7a', '#1e9d4a', '#7dff7a');
+    this._circle(ctx, r, ...CHOICE_COL[tg.dir], CHOICE_COL[tg.dir][1]);
     // 화살표
     ctx.save(); ctx.rotate(tg.dir * Math.PI / 2);
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14502a'; ctx.lineWidth = r * 0.06;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0008'; ctx.lineWidth = r * 0.06;
     ctx.beginPath(); ctx.moveTo(0, -r * 0.62); ctx.lineTo(r * 0.45, -r * 0.1); ctx.lineTo(r * 0.18, -r * 0.1); ctx.lineTo(r * 0.18, r * 0.45);
     ctx.lineTo(-r * 0.18, r * 0.45); ctx.lineTo(-r * 0.18, -r * 0.1); ctx.lineTo(-r * 0.45, -r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
