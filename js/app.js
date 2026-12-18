@@ -95,7 +95,7 @@ function getInput() {
 const hud = {
   reset(g) {
     $('hearts').innerHTML = [0, 1, 2].map(() => '<span class="h">❤️</span>').join('');
-    $('coinNum').textContent = '0';
+    $('coinNum').textContent = '0'; $('scoreNum').textContent = '0'; this._sc = 0;
     this.items([]); this.effects({}); this.cue(''); this.center(''); this.tut(null); signal = null;
     $('progRunner').style.left = '0%'; $('progFill').style.width = '0%';
   },
@@ -103,6 +103,7 @@ const hud = {
     const p = Math.min(1, g.dist / g.S.len) * 100;
     $('progFill').style.width = p + '%'; $('progRunner').style.left = p + '%';
     $('powerFill').style.height = Math.min(100, (g.p.speed / g.S.maxSpeed) * 100) + '%';
+    if (this._sc !== g.score) { this._sc = g.score; $('scoreNum').textContent = g.score; }
   },
   coin(n) { $('coinNum').textContent = n; const c = $('coinNum').parentElement; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); },
   hurt(h) { const hs = $('hearts').children; if (hs[h]) { hs[h].classList.add('lost', 'pop'); } flash('#ff2244'); },
@@ -218,7 +219,8 @@ function onGameEnd(r) {
   }
   $('resTitle').textContent = r.cleared ? '스테이지 클리어!' : '게임 오버';
   $('resStars').innerHTML = [0, 1, 2].map(() => '<span class="s">⭐</span>').join('');
-  $('resStats').innerHTML = `<div>코인<br><b>${r.coins}</b> / ${r.total}</div><div>달린 거리<br><b>${r.dist}</b>m</div>`;
+  $('resStats').innerHTML = `<div>점수<br><b>${r.score}</b></div><div>코인<br><b>${r.coins}</b> / ${r.total}</div><div>달린 거리<br><b>${r.dist}</b>m</div>`;
+  if (r.cleared) { save.best = save.best || [0, 0, 0]; save.best[r.stage] = Math.max(save.best[r.stage] || 0, r.score); store(); }
   const next = r.cleared && r.stage < 2;
   $('resBtns').innerHTML = `${next ? '<button class="small-btn gold" data-hover id="resNext">다음 스테이지 ➡</button>' : ''}
     <button class="small-btn" data-hover id="resRetry">다시 하기</button><button class="small-btn" data-hover id="resMenu">스테이지 선택</button>`;
