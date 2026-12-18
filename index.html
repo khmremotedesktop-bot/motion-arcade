@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b0f2e">
+<title>문하민의 모션 아케이드</title>
+<link rel="stylesheet" href="vendor/fonts/jua.css">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<canvas id="gl"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<!-- 타이틀 -->
+<section id="title" class="screen show">
+  <div class="logo">
+    <div class="logo-sub">문하민의</div>
+    <div class="logo-main">모션 아케이드</div>
+  </div>
+  <button id="startBtn" class="big-btn pulse">터치해서 시작!</button>
+  <p id="loadMsg" class="load-msg">카메라로 몸을 움직여서 하는 게임이에요</p>
+  <div class="credit">그래픽·효과음: Kenney (CC0) · 캐릭터: Kenney · 글꼴: Jua, Lilita One</div>
+</section>
+
+<!-- 오락실 메인 -->
+<section id="menu" class="screen">
+  <h1 class="menu-title"><span>문하민의</span> 모션 아케이드</h1>
+  <div class="tiles" id="tiles"></div>
+  <p class="hint-line">손을 게임 위에 올리고 기다리거나, 화면을 터치하세요</p>
+</section>
+
+<!-- 스테이지 선택 -->
+<section id="stages" class="screen">
+  <h1 class="menu-title">🚀 우주 달리기</h1>
+  <div class="stage-row" id="stageRow"></div>
+  <div class="row-btns"><button class="small-btn" data-hover id="stagesBack">← 오락실로</button><button class="small-btn gold" data-hover id="practiceBtn">🎓 연습하기</button></div>
+</section>
+
+<!-- 위치 맞추기 -->
+<section id="calib" class="screen">
+  <div class="calib-box">
+    <div class="calib-frame" id="calibFrame"><div class="calib-person"></div></div>
+    <div class="calib-text">
+      <h2 id="calibTitle">몸 전체가 보이게 서 주세요</h2>
+      <p id="calibSub">태블릿에서 두세 걸음 뒤로 물러나요.<br>머리부터 발끝까지 화면에 나와야 해요.</p>
+      <div class="calib-bar"><i id="calibFill"></i></div>
+      <button class="small-btn" data-hover id="calibBack">← 그만하기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 게임 HUD -->
+<section id="hud" class="screen">
+  <div class="hud-top">
+    <div class="hearts" id="hearts"></div>
+    <div class="progress"><div class="prog-track"><i id="progFill"></i><b id="progRunner"></b></div><span class="prog-flag">🏁</span></div>
+    <div class="coins"><img src="assets/platformer/sprites/coin.png" alt=""><span id="coinNum">0</span></div>
+  </div>
+  <div class="power"><div class="power-bar"><i id="powerFill"></i></div><span>달리기<br>파워</span></div>
+  <div class="items" id="itemSlots"></div>
+  <div class="effect-timer" id="effectTimer"></div>
+  <div class="tut" id="tut"><span class="tut-ico" id="tutIco"></span><div class="tut-body"><b id="tutWord"></b><div class="tut-bar"><i id="tutFill"></i></div><div class="tut-dots" id="tutDots"></div></div></div>
+  <div class="cue" id="cue"></div>
+  <div class="center-msg" id="centerMsg"></div>
+  <div class="pip"><canvas id="pip"></canvas></div>
+  <button class="pause-btn" id="pauseBtn">❚❚</button>
+</section>
+
+<!-- 결과 -->
+<section id="result" class="screen">
+  <div class="result-card">
+    <h2 id="resTitle">스테이지 클리어!</h2>
+    <div class="res-stars" id="resStars"></div>
+    <div class="res-stats" id="resStats"></div>
+    <div class="row-btns" id="resBtns"></div>
+  </div>
+</section>
+
+<!-- 일시정지 -->
+<section id="pause" class="screen">
+  <div class="result-card">
+    <h2>잠깐 쉬는 중</h2>
+    <div class="row-btns">
+      <button class="small-btn" data-hover id="resumeBtn">계속하기</button>
+      <button class="small-btn" data-hover id="quitBtn">그만하기</button>
+    </div>
+  </div>
+</section>
+
+<canvas id="overlay"></canvas>
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

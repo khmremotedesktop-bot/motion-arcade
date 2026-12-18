@@ -1,0 +1,17 @@
+{
+  "name": "motion-arcade",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/jua": "^5.3.1",
+    "@mediapipe/tasks-vision": "^0.10.18",
+    "three": "^0.170.0"
+  }
+}
