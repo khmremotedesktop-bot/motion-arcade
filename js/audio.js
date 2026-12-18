@@ -15,12 +15,12 @@ const SFX = {
 
 // 배경음악: 무료(CC0) 실제 음악 파일 (출처는 assets/music/CREDITS.txt)
 const SONGS = {
-  menu: 'assets/music/menu.mp3',
-  tutorial: 'assets/music/tutorial.mp3',
-  run1: 'assets/music/run1.mp3',
-  run2: 'assets/music/run2.mp3',
-  run3: 'assets/music/run3.mp3',
-  clear: 'assets/music/clear.mp3',
+  menu: 'assets/music/menu.mp3?v=2',
+  tutorial: 'assets/music/tutorial.mp3?v=2',
+  run1: 'assets/music/run1.mp3?v=2',
+  run2: 'assets/music/run2.mp3?v=2',
+  run3: 'assets/music/run3.mp3?v=2',
+  clear: 'assets/music/clear.mp3?v=2',
 };
 
 export class Audio {
